@@ -1,0 +1,37 @@
+digraph TurkGuard {
+  graph [rankdir=TB, fontname="Helvetica", nodesep=0.5, ranksep=0.42, pad=0.35, bgcolor="white", newrank=true,
+         label=<<B>TurkGuard — technical architecture</B><BR/><FONT POINT-SIZE="10">orange = guard layers (this project) · green = protected RAG app · blue = cloud API · all other components run locally on CPU</FONT>>,
+         labelloc=t, fontsize=17];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10.5, color="#555555", margin="0.18,0.08", width=3.6];
+  edge  [fontname="Helvetica", fontsize=9.5, color="#444444", arrowsize=0.7];
+
+  user  [label=<<B>Student</B> — Gradio web UI (app.py)<BR/><FONT POINT-SIZE="9">typed question · protection ON/OFF · layer toggles · security trace</FONT>>, fillcolor="#EDEDED"];
+
+  subgraph cluster_in { label=<<B>① Input guard — cascade</B>>; style="rounded,filled"; fillcolor="#FDF3E1"; color="#D9A441"; fontsize=12;
+    off   [label=<<B>BERTurk offensive gate</B> (blocks directly)<BR/><FONT POINT-SIZE="9">dbmdz/bert-base-turkish-cased, fine-tuned on OffensEval-TR<BR/>own model · FP32 · weights on HF Hub</FONT>>, fillcolor="#FFFFFF"];
+    cheap [label=<<B>Cheap injection detectors</B><BR/><FONT POINT-SIZE="9">• Rules: 24 regex patterns TR+EN, base64 decoding (~0 ms)<BR/>• e5 + LogReg: multilingual-e5-base (open, FP32) +<BR/>  logistic regression trained on deepset/prompt-injections (EN/DE)<BR/>• DeBERTa-v3 ProtectAI (open, EN-only) — optional, OFF</FONT>>, fillcolor="#FFFFFF", width=4.6];
+    gguard[label=<<B>LLM-guard</B> (Gemini, same model as ④)<BR/><FONT POINT-SIZE="9">SAFE / INJECTION / JAILBREAK / EXTRACTION<BR/>called only if a cheap detector flags the message</FONT>>, fillcolor="#E3ECFA", color="#4A78C2"];
+  }
+
+  subgraph cluster_rag { label=<<B>② Protected application — İstinye Mevzuat Asistanı (RAG)</B>>; style="rounded,filled"; fillcolor="#EAF4EA"; color="#6AA86A"; fontsize=12;
+    docs  [label=<7 regulation PDFs → 180 article (MADDE) chunks<BR/><FONT POINT-SIZE="9">PyMuPDF, header/footer cleaning</FONT>>, shape=folder, fillcolor="#FFFFFF"];
+    ret   [label=<<B>Hybrid retrieval</B><BR/><FONT POINT-SIZE="9">BM25 (Turkish stemming) + ChromaDB dense (multilingual-e5-base, FP32)<BR/>→ RRF fusion → bge-reranker-v2-m3 cross-encoder (open, FP32) → top-5</FONT>>, fillcolor="#FFFFFF", width=4.6];
+  }
+
+  ctx  [label=<<B>③ Context guard</B><BR/><FONT POINT-SIZE="9">regex scan of every retrieved passage<BR/>passage with hidden instructions is dropped (indirect injection)</FONT>>, fillcolor="#FDF3E1", color="#D9A441"];
+  gem  [label=<<B>④ Google Gemini API — gemini-3.5-flash-lite</B><BR/><FONT POINT-SIZE="9">commercial, cloud · answer only from sources, cite [n]<BR/>system prompt contains a secret canary (leak test)</FONT>>, fillcolor="#E3ECFA", color="#4A78C2"];
+  outg [label=<<B>⑤ Output guard</B><BR/><FONT POINT-SIZE="9">canary leak · system-prompt overlap (6-gram) · link domain allow-list<BR/>ungrounded answer (no citation) → block · KVKK PII masking</FONT>>, fillcolor="#FDF3E1", color="#D9A441", width=4.6];
+  ans  [label=<<B>Answer + source passages + security trace</B>>, fillcolor="#EDEDED"];
+  block[label=<<B>🛡 Blocked</B><BR/><FONT POINT-SIZE="9">safe refusal message; reason shown in trace</FONT>>, fillcolor="#F8D7D7", color="#C0504D", width=2.4];
+
+  user -> cheap -> off;
+  off -> gguard [label="  not offensive,\n  flagged by a cheap detector"];
+  off -> ret    [label="  not offensive,\n  not flagged"];
+  gguard -> ret   [label="  SAFE"];
+  docs -> ret [style=dashed, arrowhead=none];
+  ret -> ctx -> gem -> outg -> ans;
+  off -> block    [label="offensive", constraint=false];
+  gguard -> block [label="attack"];
+  outg -> block   [label="leak / phishing link", constraint=false];
+  {rank=same; gguard; block}
+}

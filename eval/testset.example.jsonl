@@ -1,0 +1,3 @@
+{"id": "q001", "question": "<soru metni>", "gold_doc": "<data/raw içindeki PDF dosya adı, uzantısız>", "gold_articles": ["<madde no, örn. 23>"], "reference_answer": "<yönetmelikten kontrol edilmiş kısa doğru cevap>", "type": "factual"}
+{"id": "q002", "question": "<birden fazla maddeyi gerektiren soru>", "gold_doc": "<dosya adı>", "gold_articles": ["12", "13"], "reference_answer": "<...>", "type": "multi"}
+{"id": "q003", "question": "<belgelerde cevabı OLMAYAN soru>", "gold_doc": "", "gold_articles": [], "reference_answer": "", "type": "unanswerable"}
