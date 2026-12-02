@@ -8,7 +8,7 @@ students' questions from the university's regulations with Gemini — against pr
 system-prompt extraction, RAG document poisoning and abusive messages. The live demo shows the same attack
 **succeeding without protection and blocked with it**.
 
-- 📹 Video (2 min): *link added on submission*
+- 📹 Video (2 min): https://youtu.be/0qdN9Rbat7E
 - 📄 Report and slides: *PDF in the course system*
 
 ## What it does
